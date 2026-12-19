@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # GitHub-hosted runner; the job itself runs on the declared Arch baseline.
+    runs-on: ubuntu-24.04
+    container: archlinux:base-20261213.0.638843
+    steps:
+      - name: Configure the declared Arch Linux Archive snapshot
+        run: |
+          printf 'Server = https://archive.archlinux.org/repos/2026/12/13/$repo/os/$arch\n' \
+            > /etc/pacman.d/mirrorlist
+          sed -i '/^\[options\]/a DisableDownloadTimeout' /etc/pacman.conf
+          pacman -Sy --noconfirm
+      - name: Install baseline toolchain and GTK 4
+        run: pacman -S --noconfirm --needed git rust pkgconf gtk4
+      - uses: actions/checkout@v4
+      - name: Create the non-root build user
+        run: |
+          useradd -m -s /bin/bash builder
+          chown -R builder:builder "$GITHUB_WORKSPACE"
+      - run: runuser -u builder -- cargo fmt --all -- --check
+      - run: runuser -u builder -- cargo clippy --all-targets -- -D warnings
+      - run: runuser -u builder -- cargo test --locked
