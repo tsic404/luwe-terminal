@@ -39,10 +39,40 @@ process per tab.
 
 ## Status
 
-**Design only.** This repository contains no code, no build, no package, and no
-release, so there is nothing to install or run yet. The authoritative behavior
-is the design in the project design repository (`tsic/lume-design`, private;
-ask a maintainer for access), under `luwe-terminal/`:
+The backend and the GTK 4 window are implemented in Rust:
+
+- PTY supervision, child lifecycle, resize and confirmed tab close, with
+  independent state per tab.
+- A terminal screen model covering UTF-8, wide and combining characters,
+  common CSI/OSC sequences, alternate screen, scroll regions and bracketed
+  paste. Title, hyperlink and blocked clipboard-request events are surfaced
+  without side effects; scrollback is bounded per tab.
+- Window and tab state, paste previews for multi-line or control-character
+  input, busy-close confirmation and per-tab input-method pre-editing.
+- A native GTK 4 window with a tab bar, status bar, narrow-window layout,
+  rendered terminal screen, paste preview dialog, busy-close dialog and
+  input-method context binding. The terminal screen is drawn from the
+  backend's `ScreenSnapshot` with Cairo/Pango; selection copy, bracketed
+  paste, blocked clipboard notices and explicit hyperlink opening are wired
+  to the controller.
+- Files directory handoff built from the Files semantic fields through a
+  replaceable `LocationAdapter`. The directory object, mount instance, path
+  binding and traversal permission are checked before the child enters the
+  directory and again immediately before `execve`; failed handoffs start no
+  child and do not fall back to the home directory.
+
+`luwe-sdk` has not published Rust or GTK 4 packages, so the window uses native
+GTK 4 (`gtk4` crate) and Cairo/Pango directly rather than SDK widgets or visual
+packages. The input-method binding gives each focus or tab a fresh
+`IMMulticontext` session and drops pre-edit and commit signals from abandoned
+compositions; it was exercised with a real ibus-libpinyin daemon on Xvfb
+during development, and independent desktop QA still applies. Live
+Session/Files integration waits for their handoff implementation and is
+currently exercised through test fixtures, not through the desktop session.
+
+The authoritative behavior is the design in the project design repository
+(`tsic/lume-design`, private; ask a maintainer for access), under
+`luwe-terminal/`:
 
 - `01-scope.md` — position, goals, in-scope and out-of-scope work, forbidden
   behavior.
@@ -51,9 +81,46 @@ ask a maintainer for access), under `luwe-terminal/`:
 - `usage/scenarios.md` and `usage/prototype.md` — how tabs, paste, and the
   directory handoff are expected to behave.
 - `verification/criteria.md` and `verification/uat.md` — the criteria and user
-  acceptance steps that would settle whether it works.
+  acceptance steps that settle whether it works.
+
+Code and test traceability for the frozen design lives in
+[`docs/dev/map.md`](docs/dev/map.md).
+
+## Build, test and run
+
+Prerequisites: a Rust toolchain, GTK 4 development libraries (`pkg-config`,
+`libgtk-4-dev`) and a Linux user with a PTY (`/dev/ptmx`). The tests use
+`/bin/sh`.
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+cargo test --locked
+make check   # runs the three commands above
+```
+
+Open the GTK 4 window (requires a display):
+
+```bash
+cargo run --
+```
+
+Run a command in a PTY on the current terminal, without the window (diagnostic
+entry):
+
+```bash
+cargo run -- headless -- /bin/sh -c 'printf ok'
+```
+
+The binary also accepts `--version` and `--help`.
+
+Keyboard shortcuts in the window: `Ctrl+Shift+T` new tab, `Ctrl+Shift+W`
+close active tab (confirmation when the tab is busy), `Ctrl+Shift+V` paste
+(preview for multi-line or control-character input), `Ctrl+Shift+C` copy
+selection, and `Ctrl+PageUp` / `Ctrl+PageDown` switch tabs.
 
 ## Contributing
 
-There is no contribution guide, test suite, release process, or security
-policy published yet; open an issue here for now. No license has been declared.
+`make check` runs the formatter, lint and test commands listed above. No
+contribution guide, release process or security policy is published yet; open
+an issue here for now. No license has been declared.

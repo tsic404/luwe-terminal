@@ -1,0 +1,23 @@
+[package]
+name = "luwe-terminal"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Backend for the LUWE terminal emulator: PTY supervision, terminal emulation and directory handoff"
+
+[lib]
+name = "luwe_terminal"
+path = "src/lib.rs"
+
+[[bin]]
+name = "luwe-terminal"
+path = "src/bin/luwe-terminal.rs"
+
+[dependencies]
+gtk4 = "0.10.3"
+libc = "0.2.191"
+pangocairo = "0.21.5"
+
+[profile.release]
+lto = "thin"
+strip = "symbols"
